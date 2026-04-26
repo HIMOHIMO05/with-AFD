@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Analyse Factorielle - ACP / AFD</title>
+
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body data-color="blue">
+    <div class="top-controls">
+        <button class="control-btn" onclick="toggleTheme()" title="Mode Sombre/Clair">
+            <i class="fas fa-moon" id="themeIcon"></i>
+        </button>
+
+        <button class="control-btn" onclick="toggleColorPalette()" title="Changer les couleurs" style="position: relative;">
+            <i class="fas fa-palette"></i>
+            <div class="color-palette" id="colorPalette">
+                <div class="color-item" onclick="setThemeColor('blue')">
+                    <div class="color-dot" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"></div>
+                    <span>Violet Pro</span>
+                </div>
+                <div class="color-item" onclick="setThemeColor('green')">
+                    <div class="color-dot" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);"></div>
+                    <span>Vert Nature</span>
+                </div>
+                <div class="color-item" onclick="setThemeColor('orange')">
+                    <div class="color-dot" style="background: linear-gradient(135deg, #f12711 0%, #f5af19 100%);"></div>
+                    <span>Orange Energie</span>
+                </div>
+                <div class="color-item" onclick="setThemeColor('pink')">
+                    <div class="color-dot" style="background: linear-gradient(135deg, #ec008c 0%, #fc6767 100%);"></div>
+                    <span>Rose Dynamique</span>
+                </div>
+                <div class="color-item" onclick="setThemeColor('cyan')">
+                    <div class="color-dot" style="background: linear-gradient(135deg, #00d2ff 0%, #3a7bd5 100%);"></div>
+                    <span>Cyan Techno</span>
+                </div>
+            </div>
+        </button>
+    </div>
+
+    <div class="sheet-modal-overlay" id="sheetModal">
+        <div class="sheet-modal">
+            <div class="sheet-modal-header">
+                <h2 class="sheet-modal-title">
+                    <i class="fas fa-layer-group" style="color: var(--accent-primary); margin-right: 10px;"></i>
+                    Sélectionner une Feuille
+                </h2>
+                <p class="sheet-modal-subtitle">
+                    Le fichier Excel contient plusieurs feuilles. Veuillez choisir celle à analyser.
+                </p>
+            </div>
+
+            <div class="sheets-grid" id="sheetsContainer"></div>
+
+            <div class="sheet-modal-footer">
+                <button class="btn-3d btn-3d-secondary" onclick="closeSheetModal()">
+                    <i class="fas fa-times"></i> Annuler
+                </button>
+                <button class="btn-3d btn-3d-primary" onclick="confirmSheetSelection()">
+                    <i class="fas fa-check"></i> Confirmer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <aside class="sidebar" id="sidebar">
+        <button class="sidebar-toggle" onclick="toggleSidebar()">
+            <i class="fas fa-chevron-left"></i>
+        </button>
+
+        <div class="sidebar-header">
+            <div class="avatar">
+                <i class="fas fa-user"></i>
+            </div>
+            <div class="user-name">ANALYST</div>
+            <div class="user-email">analyst@data.com</div>
+        </div>
+
+        <nav class="nav-menu">
+            <div class="nav-section">
+                <div class="nav-section-title">Navigation</div>
+                <ul>
+                    <li class="nav-item">
+                        <a class="nav-link active" onclick="showSection('algorithmSelection')">
+                            <i class="fas fa-sliders-h nav-icon"></i><span>Configuration</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" onclick="showSection('dataInput')">
+                            <i class="fas fa-table nav-icon"></i><span>Données</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" onclick="showSection('dashboardCard')">
+                            <i class="fas fa-tachometer-alt nav-icon"></i><span>Dashboard</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="nav-section" id="acpMenuSection">
+                <div class="nav-section-title">Analyse ACP</div>
+                <ul>
+                    <li class="nav-item">
+                        <a class="nav-link" onclick="showSection('pcaCalculation')">
+                            <i class="fas fa-calculator nav-icon"></i><span>Résultats ACP</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" onclick="showSection('matrices')">
+                            <i class="fas fa-border-all nav-icon"></i><span>Matrices ACP</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" onclick="showSection('eigenAnalysis')">
+                            <i class="fas fa-chart-line nav-icon"></i><span>Valeurs Propres ACP</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" onclick="showSection('components')">
+                            <i class="fas fa-cube nav-icon"></i><span>Composantes ACP</span>
+                        </a>
+                    </li>
+                    <li class="nav-item hidden" id="contribNavItem">
+                        <a class="nav-link" onclick="showSection('contributions')">
+                            <i class="fas fa-pie-chart nav-icon"></i><span>Contributions ACP</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" onclick="showSection('visualizations')">
+                            <i class="fas fa-chart-bar nav-icon"></i><span>Graphiques ACP</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="nav-section hidden" id="afdMenuSection">
+                <div class="nav-section-title">Analyse AFD</div>
+                <ul>
+                    <li class="nav-item" id="afdNavItem">
+                        <a class="nav-link" onclick="showSection('afdResults')">
+                            <i class="fas fa-project-diagram nav-icon"></i><span>Résultats AFD</span>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+        <div class="top-header">
+            <div>
+                <h1 class="page-title">Analyse Factorielle</h1>
+                <div class="page-subtitle">ACP / AFD - Dashboard Analytics Pro</div>
+            </div>
+
+            <div style="display: flex; gap: 15px; align-items: center;">
+                <button class="btn-export" id="exportAllBtn" onclick="exportAllMatrices()" style="display: none;">
+                    <i class="fas fa-download"></i> Export All
+                </button>
+                <button class="btn-run" onclick="runAnalysis()">
+                    <i class="fas fa-play"></i> Lancer l'Analyse
+                </button>
+            </div>
+        </div>
+
+        <div class="alert-3d alert-3d-success" id="successAlert"></div>
+        <div class="alert-3d alert-3d-error" id="errorAlert"></div>
+
+        <div id="algorithmSelection" class="card-3d">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">
+                        <i class="fas fa-sliders-h" style="color: var(--accent-primary);"></i>
+                        Configuration
+                    </h2>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 30px;">
+                <h3 class="section-title-center">Choisissez la méthode d'analyse</h3>
+
+                <div class="selection-3d-grid">
+                    <div class="selection-3d-card selected" id="methodACP" onclick="selectAnalysisMethod('acp')">
+                        <div class="selection-icon-3d"><i class="fas fa-chart-line"></i></div>
+                        <div class="selection-title-3d">Analyse en Composantes Principales ACP</div>
+                        <div class="selection-desc-3d">Réduction de dimension pour variables continues</div>
+                        <div class="selection-formula-3d">ACP = réduction de dimension</div>
+                    </div>
+
+                    <div class="selection-3d-card" id="methodAFD" onclick="selectAnalysisMethod('afd')">
+                        <div class="selection-icon-3d"><i class="fas fa-project-diagram"></i></div>
+                        <div class="selection-title-3d">Analyse Factorielle Discriminante AFD</div>
+                        <div class="selection-desc-3d">Classification supervisée avec groupes prédéfinis</div>
+                        <div class="selection-formula-3d">AFD = séparation des classes</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="acpConfig" style="display: block;">
+                <div class="selection-3d-grid">
+                    <div class="selection-3d-card selected" id="acpNormee" onclick="selectACPType('normee')">
+                        <div class="selection-icon-3d"><i class="fas fa-balance-scale"></i></div>
+                        <div class="selection-title-3d">ACP Normée</div>
+                        <div class="selection-desc-3d">Standardisation complète avec matrice de corrélation</div>
+                        <div class="selection-formula-3d">Z = (X - \(\mu\)) / \(\sigma\)</div>
+                    </div>
+
+                    <div class="selection-3d-card" id="acpNonNormee" onclick="selectACPType('non-normee')">
+                        <div class="selection-icon-3d"><i class="fas fa-compress-arrows-alt"></i></div>
+                        <div class="selection-title-3d">ACP Non Normée</div>
+                        <div class="selection-desc-3d">Centrage uniquement avec variance-covariance</div>
+                        <div class="selection-formula-3d">Xc = X - \(\mu\)</div>
+                    </div>
+                </div>
+
+                <div id="dataTypeSelector" class="hidden" style="margin-top: 30px;">
+                    <h3 class="section-title-center">Type de Données</h3>
+
+                    <div class="selection-3d-grid">
+                        <div class="selection-3d-card selected" id="dataHomogeneous" onclick="selectDataType('homogeneous')">
+                            <div class="selection-icon-3d"><i class="fas fa-check-circle"></i></div>
+                            <div class="selection-title-3d">Homogènes</div>
+                            <div class="selection-desc-3d">Mêmes unités et échelles</div>
+                            <div class="selection-formula-3d">V = \(\frac{1}{n} X_c^TX_c\)</div>
+                        </div>
+
+                        <div class="selection-3d-card" id="dataHeterogeneous" onclick="selectDataType('heterogeneous')">
+                            <div class="selection-icon-3d"><i class="fas fa-exclamation-triangle"></i></div>
+                            <div class="selection-title-3d">Hétérogènes</div>
+                            <div class="selection-desc-3d">Unités et échelles différentes</div>
+                            <div class="selection-formula-3d">M = diag(...)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 30px;">
+                    <h3 class="section-title-center">Critère de Sélection</h3>
+
+                    <div class="selection-3d-grid" id="criteriaOptions">
+                        <div class="selection-3d-card selected" id="criteriaKaiser" onclick="selectCriteria('kaiser')">
+                            <div class="selection-icon-3d"><i class="fas fa-greater-than"></i></div>
+                            <div class="selection-title-3d">Critère de Kaiser</div>
+                            <div class="selection-desc-3d">Valeurs propres supérieures à 1</div>
+                            <div class="selection-formula-3d">\(\lambda > 1\)</div>
+                        </div>
+
+                        <div class="selection-3d-card" id="criteriaQualite" onclick="selectCriteria('qualite')">
+                            <div class="selection-icon-3d"><i class="fas fa-percentage"></i></div>
+                            <div class="selection-title-3d">Qualité 80%</div>
+                            <div class="selection-desc-3d">Cumul jusqu'à 80% de variance</div>
+                            <div class="selection-formula-3d">Trace \(\geq 0.8\)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="info-3d-box">
+                    <h4 style="margin-bottom: 15px; color: var(--accent-primary); font-weight: 700;">
+                        <i class="fas fa-lightbulb" style="margin-right: 10px;"></i>Guide de Sélection
+                    </h4>
+                    <ul class="info-list">
+                        <li><strong>ACP Normée</strong> : variables avec unités différentes ou échelles variées.</li>
+                        <li><strong>ACP Non Normée</strong> : variables homogènes, même unité, même ordre.</li>
+                        <li><strong>Contributions</strong> : uniquement disponibles pour ACP Non Normée.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div id="afdConfig" style="display: none;">
+                <div class="info-3d-box">
+                    <h4 style="margin-bottom: 15px; color: var(--accent-primary); font-weight: 700;">
+                        <i class="fas fa-info-circle" style="margin-right: 10px;"></i>Analyse Factorielle Discriminante AFD
+                    </h4>
+                    <ul class="info-list">
+                        <li><strong>Objectif</strong> : trouver les axes qui maximisent la séparation entre les groupes.</li>
+                        <li><strong>Principe</strong> : maximiser la variance inter-classe et minimiser la variance intra-classe.</li>
+                        <li><strong>Format du fichier</strong> : colonne 1 = classe, colonne 2 = nom, colonnes suivantes = variables numériques.</li>
+                        <li><strong>Sorties</strong> : axes discriminants, projection, centroïdes, graphique.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 30px;">
+                <button class="btn-3d btn-3d-primary" onclick="confirmChoice()">
+                    <i class="fas fa-arrow-right"></i> Continuer
+                </button>
+            </div>
+        </div>
+
+        <div id="dataInput" class="card-3d hidden">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">
+                        <i class="fas fa-table" style="color: var(--accent-primary);"></i>
+                        Données
+                    </h2>
+                </div>
+                <div>
+                    <span class="badge-3d" id="methodBadge">ACP</span>
+                    <span class="badge-3d" id="acpTypeBadge">ACP Norme</span>
+                    <span class="badge-3d hidden" id="dataTypeBadge">Homogène</span>
+                </div>
+            </div>
+
+            <div class="upload-3d-zone" onclick="document.getElementById('fileUpload').click()">
+                <div class="upload-icon-3d"><i class="fas fa-cloud-upload-alt"></i></div>
+                <h3 style="margin-bottom: 10px; color: var(--text-primary); font-weight: 700;">Importer un Fichier</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 20px;">Excel ou CSV</p>
+
+                <input type="file" id="fileUpload" class="hidden" accept=".xlsx,.xls,.csv" onchange="handleFileSelect(this)" />
+
+                <button class="btn-3d btn-3d-secondary" onclick="event.stopPropagation(); document.getElementById('fileUpload').click()">
+                    <i class="fas fa-folder-open"></i> Parcourir
+                </button>
+
+                <p id="fileNameDisplay" style="margin-top: 15px; color: var(--text-secondary); font-size: 14px;">
+                    Aucun fichier sélectionné
+                </p>
+            </div>
+
+            <div class="upload-controls">
+                <button class="btn-import" id="importBtn" onclick="importSelectedSheet()" style="display: none;">
+                    <i class="fas fa-file-import"></i> Importer
+                </button>
+            </div>
+
+            <div class="table-toolbar">
+                <div class="table-info">
+                    <span id="tableDimensions">6 × 3</span>
+                    <span id="variablesCount">3 variables</span>
+                    <span id="observationsCount">6 observations</span>
+                </div>
+
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button class="btn-3d btn-3d-secondary" onclick="addRow()"><i class="fas fa-plus"></i> Ligne</button>
+                    <button class="btn-3d btn-3d-secondary" onclick="removeRow()"><i class="fas fa-minus"></i> Ligne</button>
+                    <button class="btn-3d btn-3d-secondary" onclick="addColumn()"><i class="fas fa-columns"></i> Col</button>
+                    <button class="btn-3d btn-3d-secondary" onclick="resetData()"><i class="fas fa-redo"></i> Reset</button>
+                </div>
+            </div>
+
+            <div class="table-3d-wrapper">
+                <table class="data-table-3d" id="dataTable">
+                    <thead>
+                        <tr id="tableHeader"></tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+
+            <div style="text-align: center; margin-top: 30px;">
+                <button class="btn-3d btn-3d-primary" onclick="runAnalysis()">
+                    <i class="fas fa-calculator"></i> Lancer l'Analyse
+                </button>
+            </div>
+        </div>
+
+        <div id="dashboardCard" class="card-3d hidden">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <i class="fas fa-tachometer-alt" style="color: var(--accent-primary);"></i>
+                    Dashboard
+                </h2>
+            </div>
+
+            <div class="stats-dashboard">
+                <div class="stat-dash-card" onclick="showSection('pcaCalculation')" id="dashboardResults">
+                    <div class="stat-dash-info">
+                        <h3>Résultats</h3>
+                        <div class="stat-dash-value">ACP</div>
+                    </div>
+                    <div class="stat-dash-icon"><i class="fas fa-calculator"></i></div>
+                </div>
+
+                <div class="stat-dash-card" onclick="showSection('matrices')" id="dashboardMatrices">
+                    <div class="stat-dash-info">
+                        <h3>Matrices ACP</h3>
+                        <div class="stat-dash-value" id="matrixCount">3</div>
+                    </div>
+                    <div class="stat-dash-icon"><i class="fas fa-border-all"></i></div>
+                </div>
+
+                <div class="stat-dash-card" onclick="showSection('eigenAnalysis')" id="dashboardEigen">
+                    <div class="stat-dash-info">
+                        <h3>Valeurs Propres ACP</h3>
+                        <div class="stat-dash-value" id="eigenCount">3</div>
+                    </div>
+                    <div class="stat-dash-icon"><i class="fas fa-wave-square"></i></div>
+                </div>
+
+                <div class="stat-dash-card" onclick="showSection('visualizations')" id="dashboardViz">
+                    <div class="stat-dash-info">
+                        <h3>Graphiques</h3>
+                        <div class="stat-dash-value">4</div>
+                    </div>
+                    <div class="stat-dash-icon"><i class="fas fa-chart-bar"></i></div>
+                </div>
+
+                <div class="stat-dash-card hidden" id="contributionDashboardCard" onclick="showSection('contributions')" style="max-width: 300px;">
+                    <div class="stat-dash-info">
+                        <h3>Contributions ACP</h3>
+                        <div class="stat-dash-value">CTR</div>
+                    </div>
+                    <div class="stat-dash-icon"><i class="fas fa-pie-chart"></i></div>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 30px;">
+                <button class="btn-3d btn-3d-secondary" onclick="newAnalysis()">
+                    <i class="fas fa-redo"></i> Nouvelle Analyse
+                </button>
+            </div>
+        </div>
+
+        <div id="pcaCalculation" class="card-3d hidden">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">
+                        <i class="fas fa-calculator" style="color: var(--accent-primary);"></i>
+                        Résultats ACP
+                    </h2>
+                </div>
+                <span class="badge-3d" id="acpTypeBadgeCalc">ACP Norme</span>
+            </div>
+
+            <div class="loading-3d" id="loading">
+                <div class="spinner-3d"></div>
+                <p style="color: var(--accent-primary); font-weight: 600;">Calcul en cours...</p>
+            </div>
+
+            <div id="varsSection" class="hidden">
+                <h3 style="margin-bottom: 20px; color: var(--text-primary); font-size: 16px; font-weight: 700;">
+                    <i class="fas fa-chart-bar" style="margin-right: 10px; color: var(--accent-primary);"></i>
+                    Cliquez sur une variable pour voir ses statistiques
+                </h3>
+
+                <div class="vars-grid" id="varsContainer"></div>
+
+                <div class="var-details-panel" id="varDetailsPanel">
+                    <div class="var-details-header">
+                        <div class="var-details-title" id="varDetailsTitle">Variable X1</div>
+                        <button class="var-details-close" onclick="closeVarDetails()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="var-stats-grid" id="varStatsGrid"></div>
+                </div>
+            </div>
+
+            <div id="resultsContent" style="margin-top: 30px;"></div>
+        </div>
+
+        <div id="matrices" class="card-3d hidden">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <i class="fas fa-border-all" style="color: var(--accent-primary);"></i>
+                    Matrices ACP
+                </h2>
+                <button class="btn-export btn-export-sm" onclick="exportMatrices()">
+                    <i class="fas fa-file-excel"></i> Exporter
+                </button>
+            </div>
+            <div id="matricesContent"></div>
+        </div>
+
+        <div id="eigenAnalysis" class="card-3d hidden">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <i class="fas fa-chart-line" style="color: var(--accent-primary);"></i>
+                    Valeurs Propres ACP
+                </h2>
+                <button class="btn-export btn-export-sm" onclick="exportEigen()">
+                    <i class="fas fa-file-excel"></i> Exporter
+                </button>
+            </div>
+            <div id="eigenContent"></div>
+        </div>
+
+        <div id="components" class="card-3d hidden">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <i class="fas fa-cube" style="color: var(--accent-primary);"></i>
+                    Composantes ACP
+                </h2>
+                <button class="btn-export btn-export-sm" onclick="exportComponents()">
+                    <i class="fas fa-file-excel"></i> Exporter
+                </button>
+            </div>
+            <div id="componentsContent"></div>
+        </div>
+
+        <div id="contributions" class="card-3d hidden">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <i class="fas fa-pie-chart" style="color: var(--accent-primary);"></i>
+                    Contributions ACP
+                </h2>
+                <button class="btn-export btn-export-sm" onclick="exportContributions()">
+                    <i class="fas fa-file-excel"></i> Exporter
+                </button>
+            </div>
+
+            <div id="contribNormeeMessage" class="alert-3d alert-3d-error" style="display: none;">
+                <i class="fas fa-exclamation-triangle"></i> Contributions uniquement pour ACP Non Norme
+            </div>
+
+            <div id="contribContent">
+                <div class="selection-3d-grid" style="max-width: 800px; margin: 0 auto;">
+                    <div class="selection-3d-card selected" onclick="selectContributionMethod('relative')" id="contribRelative">
+                        <div class="selection-icon-3d"><i class="fas fa-percent"></i></div>
+                        <div class="selection-title-3d">Contribution Relative</div>
+                        <div class="selection-formula-3d">CTR</div>
+                    </div>
+
+                    <div class="selection-3d-card" onclick="selectContributionMethod('cos2')" id="contribCos2">
+                        <div class="selection-icon-3d"><i class="fas fa-circle"></i></div>
+                        <div class="selection-title-3d">COS²</div>
+                        <div class="selection-formula-3d">Qualité</div>
+                    </div>
+                </div>
+
+                <div id="contribTableContainer" class="hidden" style="margin-top: 30px;">
+                    <h3 id="contribTableTitle" style="text-align: center; margin-bottom: 20px; color: var(--text-primary); font-weight: 700;">
+                        Contributions Relatives
+                    </h3>
+
+                    <div class="table-3d-wrapper">
+                        <table class="data-table-3d" id="contribTable">
+                            <thead id="contribTableHead"></thead>
+                            <tbody id="contribTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="visualizations" class="card-3d hidden">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <i class="fas fa-chart-bar" style="color: var(--accent-primary);"></i>
+                    Visualisations ACP
+                </h2>
+            </div>
+
+            <div class="graph-3d-container"><div id="screePlot"></div></div>
+            <div class="graph-3d-container"><div id="correlationCircle"></div></div>
+            <div class="graph-3d-container"><div id="scatterPlot"></div></div>
+            <div class="graph-3d-container"><div id="variancePlot"></div></div>
+        </div>
+
+        <div id="afdResults" class="card-3d hidden">
+            <div class="card-header">
+                <h2 class="card-title">
+                    <i class="fas fa-project-diagram" style="color: var(--accent-primary);"></i>
+                    Analyse Factorielle Discriminante AFD
+                </h2>
+                <button class="btn-export btn-export-sm" onclick="exportAFDResults()">
+                    <i class="fas fa-file-excel"></i> Exporter
+                </button>
+            </div>
+
+            <div class="afd-submenu">
+                <button class="afd-submenu-btn active" onclick="showAFDSection('matricesafd')"><i class="fas fa-border-all"></i> Matrices</button>
+                <button class="afd-submenu-btn" onclick="showAFDSection('eigenafd')"><i class="fas fa-wave-square"></i> Valeurs Propres</button>
+                <button class="afd-submenu-btn" onclick="showAFDSection('axesafd')"><i class="fas fa-vector-square"></i> Axes Discriminants</button>
+                <button class="afd-submenu-btn" onclick="showAFDSection('centroidsafd')"><i class="fas fa-chart-line"></i> Centroïdes</button>
+                <button class="afd-submenu-btn" onclick="showAFDSection('projectionafd')"><i class="fas fa-table"></i> Projection</button>
+                <button class="afd-submenu-btn" onclick="showAFDSection('graphafd')"><i class="fas fa-chart-bar"></i> Graphique</button>
+            </div>
+
+            <div id="afdContent">
+                <div class="loading-3d" id="afdLoading">
+                    <div class="spinner-3d"></div>
+                    <p style="color: var(--accent-primary); font-weight: 600;">Calcul AFD en cours...</p>
+                </div>
+
+                <div id="matricesafd" class="afd-section active"></div>
+                <div id="eigenafd" class="afd-section"></div>
+                <div id="axesafd" class="afd-section"></div>
+                <div id="centroidsafd" class="afd-section"></div>
+                <div id="projectionafd" class="afd-section"></div>
+                <div id="graphafd" class="afd-section"></div>
+            </div>
+        </div>
+    </main>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
